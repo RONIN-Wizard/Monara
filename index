@@ -1,0 +1,1026 @@
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --night-navy:#161832; --night-violet:#3D3363; --gold:#F2B84B; --gold-dim:#c9922f;
+    --mint:#6FE7C5; --parchment:#FBF3E3; --ink:#2A2338; --danger:#E1584A;
+    --sky-top:#7EC8E3; --sky-horizon:#FFE0A3; --panel-shadow: 0 10px 30px rgba(20,14,30,0.45);
+    --font-display: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+    --font-body: -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  #monara-root{ position:relative; width:100%; aspect-ratio:16/10; background:var(--night-navy); border-radius:14px; overflow:hidden; font-family:var(--font-body); color:var(--parchment); user-select:none; box-shadow:var(--panel-shadow); }
+  #monara-canvas-wrap{ position:absolute; inset:0; }
+  #monara-canvas-wrap canvas{ display:block; width:100%; height:100%; }
+  .m-hex{ width:14px; height:14px; background:linear-gradient(135deg,var(--gold),var(--mint)); clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%); display:inline-block; }
+  .m-overlay{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; }
+  .m-hidden{ display:none !important; }
+  .m-fade{ animation:mfadein .5s ease both; }
+  @keyframes mfadein{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+  #m-title{ background:radial-gradient(circle at 50% 30%, var(--night-violet), var(--night-navy) 70%); z-index:20; }
+  .m-logo{ font-family:var(--font-display); font-size:clamp(38px,7vw,64px); letter-spacing:6px; font-variant:small-caps; color:var(--parchment); display:flex; align-items:center; gap:12px; text-shadow:0 2px 18px rgba(242,184,75,0.35); }
+  .m-logo .m-hex{ width:22px; height:22px; }
+  .m-sub{ font-size:13px; letter-spacing:4px; text-transform:uppercase; color:var(--mint); margin-top:6px; opacity:.85; }
+  .m-btn{ font-family:var(--font-body); font-weight:600; font-size:14px; letter-spacing:.5px; padding:12px 30px; border-radius:999px; border:1px solid rgba(242,184,75,0.6); background:rgba(242,184,75,0.12); color:var(--gold); cursor:pointer; margin-top:26px; transition:transform .15s ease, background .15s ease; }
+  .m-btn:hover{ background:rgba(242,184,75,0.25); transform:translateY(-1px); }
+  .m-btn:active{ transform:translateY(0) scale(.98); }
+  .m-btn.secondary{ border-color:rgba(251,243,227,0.35); background:rgba(251,243,227,0.06); color:var(--parchment); }
+  .m-btn-row{ display:flex; gap:12px; }
+  #m-narration{ background:var(--night-navy); z-index:19; cursor:pointer; }
+  .m-narr-line{ font-family:var(--font-display); font-size:clamp(16px,2.6vw,24px); max-width:70%; line-height:1.6; color:var(--parchment); }
+  .m-narr-hint{ position:absolute; bottom:22px; right:26px; font-size:11px; letter-spacing:2px; text-transform:uppercase; color:rgba(251,243,227,0.5); }
+  #m-naming{ background:radial-gradient(circle at 50% 40%, var(--night-violet), var(--night-navy) 75%); z-index:19; }
+  #m-naming input{ font-family:var(--font-body); font-size:16px; padding:10px 16px; border-radius:10px; border:1px solid rgba(242,184,75,0.5); background:rgba(251,243,227,0.08); color:var(--parchment); text-align:center; width:220px; outline:none; }
+  #m-naming input:focus{ border-color:var(--gold); }
+  #m-naming .m-narr-line{ max-width:80%; margin-bottom:22px; }
+  #monara-hud{ position:absolute; inset:0; pointer-events:none; z-index:10; }
+  #m-hint{ position:absolute; left:50%; bottom:26px; transform:translateX(-50%); background:rgba(22,24,50,0.75); border:1px solid rgba(242,184,75,0.4); padding:8px 18px; border-radius:999px; font-size:13px; opacity:0; transition:opacity .2s ease; }
+  #m-hint.show{ opacity:1; }
+  #m-toast{ position:absolute; top:20px; left:50%; transform:translateX(-50%); background:rgba(22,24,50,0.8); border:1px solid rgba(111,231,197,0.4); padding:8px 18px; border-radius:999px; font-size:12px; letter-spacing:.5px; opacity:0; transition:opacity .4s ease; }
+  #m-toast.show{ opacity:1; }
+  #m-team{ position:absolute; top:16px; right:16px; display:flex; gap:6px; }
+  .m-team-slot{ width:34px; height:34px; border-radius:50%; background:rgba(22,24,50,0.75); border:1.5px solid rgba(242,184,75,0.5); display:flex; align-items:center; justify-content:center; font-size:14px; }
+  #m-inv{ position:absolute; top:16px; left:16px; background:rgba(22,24,50,0.75); border:1px solid rgba(111,231,197,0.4); border-radius:10px; padding:6px 12px; font-size:12px; display:flex; align-items:center; gap:8px; }
+  #m-menu-btn{ position:absolute; bottom:16px; right:16px; pointer-events:auto; width:38px; height:38px; border-radius:50%; background:rgba(22,24,50,0.75); border:1px solid rgba(251,243,227,0.3); color:var(--parchment); cursor:pointer; font-size:16px; }
+  #m-dialogue{ position:absolute; left:5%; right:5%; bottom:6%; background:var(--parchment); color:var(--ink); border-radius:14px; padding:18px 24px; box-shadow:var(--panel-shadow); z-index:15; border:2px solid var(--gold); }
+  #m-dialogue-name{ font-family:var(--font-display); font-weight:700; font-size:13px; letter-spacing:1px; text-transform:uppercase; color:var(--gold-dim); margin-bottom:4px; }
+  #m-dialogue-text{ font-size:15px; line-height:1.55; min-height:44px; }
+  #m-dialogue-next{ position:absolute; right:18px; bottom:12px; font-size:11px; color:var(--gold-dim); letter-spacing:1px; }
+  #m-starter{ position:absolute; inset:0; background:rgba(22,20,40,0.88); z-index:18; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .m-starter-title{ font-family:var(--font-display); font-size:22px; letter-spacing:2px; margin-bottom:22px; }
+  .m-cards{ display:flex; gap:20px; }
+  .m-card{ width:150px; background:rgba(251,243,227,0.06); border:2px solid rgba(251,243,227,0.2); border-radius:16px; padding:16px 12px; cursor:pointer; text-align:center; transition:border-color .15s ease, transform .15s ease; }
+  .m-card:hover{ transform:translateY(-4px); border-color:rgba(251,243,227,0.5); }
+  .m-card.selected{ border-color:var(--gold); background:rgba(242,184,75,0.1); }
+  .m-card-swatch{ width:70px; height:70px; border-radius:50%; margin:0 auto 10px; box-shadow:inset 0 0 0 3px rgba(255,255,255,0.15); }
+  .m-card-name{ font-weight:700; font-size:14px; letter-spacing:1px; }
+  .m-card-type{ font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--mint); margin:4px 0 8px; }
+  .m-card-desc{ font-size:11px; color:rgba(251,243,227,0.7); line-height:1.4; min-height:52px; }
+  #m-starter-confirm{ margin-top:24px; }
+  #monara-battle{ position:absolute; inset:0; background:linear-gradient(180deg, #274a63 0%, #3a6b4d 55%, #2c4a34 100%); z-index:17; }
+  .m-hpcard{ position:absolute; width:230px; background:rgba(22,24,50,0.85); border:1px solid rgba(242,184,75,0.5); border-radius:12px; padding:10px 14px; }
+  #m-enemy-card{ top:22px; left:22px; }
+  #m-player-card{ bottom:150px; right:22px; }
+  .m-hp-name{ display:flex; justify-content:space-between; font-size:13px; font-weight:700; margin-bottom:6px; }
+  .m-hp-bar-bg{ height:9px; background:rgba(0,0,0,0.35); border-radius:6px; overflow:hidden; }
+  .m-hp-bar-fill{ height:100%; background:linear-gradient(90deg,var(--mint),#3fae8c); transition:width .4s ease; }
+  .m-hp-bar-fill.low{ background:linear-gradient(90deg,#f0a34a,var(--danger)); }
+  .m-hp-text{ font-size:10px; text-align:right; margin-top:3px; opacity:.75; }
+  .m-mon-sprite{ position:absolute; width:120px; height:120px; border-radius:50%; box-shadow:0 12px 24px rgba(0,0,0,0.35), inset 0 0 0 4px rgba(255,255,255,0.18); }
+  #m-enemy-sprite{ top:70px; left:38%; }
+  #m-player-sprite{ bottom:170px; left:16%; }
+  #m-battle-log{ position:absolute; left:5%; right:5%; bottom:6%; height:110px; background:var(--parchment); color:var(--ink); border-radius:14px; padding:14px 20px; box-shadow:var(--panel-shadow); border:2px solid var(--gold); display:flex; flex-direction:column; justify-content:space-between; }
+  #m-battle-text{ font-size:14px; line-height:1.5; min-height:38px; }
+  .m-battle-actions{ display:flex; gap:10px; }
+  .m-action-btn{ flex:1; font-family:var(--font-body); font-size:13px; font-weight:600; padding:9px 8px; border-radius:8px; border:1px solid var(--gold-dim); background:var(--gold); color:var(--ink); cursor:pointer; }
+  .m-action-btn:disabled{ opacity:.4; cursor:not-allowed; }
+  .m-action-btn.secondary{ background:transparent; color:var(--ink); border-color:rgba(42,35,56,0.35); }
+  #m-result{ position:absolute; inset:0; background:rgba(15,16,32,0.92); z-index:21; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  #m-result h2{ font-family:var(--font-display); font-size:30px; letter-spacing:2px; margin:0 0 8px; }
+  #m-pause{ position:absolute; inset:0; background:rgba(15,16,32,0.9); z-index:22; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; }
+  #m-pause h3{ font-family:var(--font-display); font-size:22px; letter-spacing:2px; margin-bottom:8px; }
+  #m-save-status{ font-size:12px; color:var(--mint); min-height:16px; }
+</style>
+
+<div id="monara-root">
+  <div id="monara-canvas-wrap"></div>
+
+  <div id="monara-hud">
+    <div id="m-team"></div>
+    <div id="m-inv" class="m-hidden"><span class="m-hex"></span><span id="m-inv-text">Core Capsules x5</span></div>
+    <div id="m-hint"></div>
+    <div id="m-toast"></div>
+    <button id="m-menu-btn" class="m-hidden">&#9776;</button>
+  </div>
+
+  <div id="m-title" class="m-overlay">
+    <div class="m-logo"><span class="m-hex"></span>MONARA</div>
+    <div class="m-sub">Astera Region</div>
+    <div class="m-btn-row">
+      <button class="m-btn" id="m-begin-btn">Begin Journey</button>
+      <button class="m-btn secondary m-hidden" id="m-continue-btn">Continue</button>
+    </div>
+  </div>
+
+  <div id="m-narration" class="m-overlay m-hidden">
+    <div class="m-narr-line" id="m-narr-line"></div>
+    <div class="m-narr-hint">click to continue</div>
+  </div>
+
+  <div id="m-naming" class="m-overlay m-hidden">
+    <div class="m-narr-line">Before we begin&hellip; what should we call you, trainer?</div>
+    <input id="m-name-input" maxlength="12" placeholder="Enter your name" />
+    <button class="m-btn" id="m-name-confirm">Confirm</button>
+  </div>
+
+  <div id="m-dialogue" class="m-hidden">
+    <div id="m-dialogue-name"></div>
+    <div id="m-dialogue-text"></div>
+    <div id="m-dialogue-next">click to continue &#9656;</div>
+  </div>
+
+  <div id="m-starter" class="m-hidden">
+    <div class="m-starter-title">Choose your first Monara</div>
+    <div class="m-cards" id="m-cards"></div>
+    <button class="m-btn" id="m-starter-confirm" disabled>Confirm Selection</button>
+  </div>
+
+  <div id="monara-battle" class="m-hidden">
+    <div class="m-mon-sprite" id="m-enemy-sprite"></div>
+    <div class="m-mon-sprite" id="m-player-sprite"></div>
+    <div class="m-hpcard" id="m-enemy-card">
+      <div class="m-hp-name"><span id="m-enemy-name"></span><span id="m-enemy-lv"></span></div>
+      <div class="m-hp-bar-bg"><div class="m-hp-bar-fill" id="m-enemy-hp-fill"></div></div>
+      <div class="m-hp-text" id="m-enemy-hp-text"></div>
+    </div>
+    <div class="m-hpcard" id="m-player-card">
+      <div class="m-hp-name"><span id="m-player-name"></span><span id="m-player-lv"></span></div>
+      <div class="m-hp-bar-bg"><div class="m-hp-bar-fill" id="m-player-hp-fill"></div></div>
+      <div class="m-hp-text" id="m-player-hp-text"></div>
+    </div>
+    <div id="m-battle-log">
+      <div id="m-battle-text">A wild Monara appeared!</div>
+      <div class="m-battle-actions">
+        <button class="m-action-btn" id="m-btn-attack">Attack</button>
+        <button class="m-action-btn" id="m-btn-capsule" disabled>Throw Core Capsule</button>
+        <button class="m-action-btn secondary" id="m-btn-run">Run</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="m-result" class="m-hidden">
+    <h2 id="m-result-title"></h2>
+    <div id="m-result-sub" style="max-width:70%; line-height:1.5; opacity:.85; font-size:14px;"></div>
+    <button class="m-btn" id="m-result-continue">Continue</button>
+  </div>
+
+  <div id="m-pause" class="m-hidden">
+    <h3>Paused</h3>
+    <button class="m-btn secondary" id="m-resume-btn">Resume</button>
+    <button class="m-btn secondary" id="m-save-btn">Save Game</button>
+    <div id="m-save-status"></div>
+    <button class="m-btn secondary" id="m-quit-btn">Quit to Title</button>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================================
+   MONARA — Astera Region prototype
+   Single-file playable build. Logic is organized into clearly separated
+   "systems" (classes/modules below) that mirror how this would be split
+   into files in a full project (see the accompanying architecture notes).
+   All creature/character art is placeholder primitive geometry, designed
+   to be swapped for final models without touching game logic.
+   ========================================================================= */
+
+var root = document.getElementById('monara-root');
+
+/* ---------- Utils ---------- */
+var Utils = {
+  clamp: function(v,a,b){ return Math.max(a, Math.min(b, v)); },
+  lerp: function(a,b,t){ return a + (b-a)*t; },
+  rand: function(a,b){ return a + Math.random()*(b-a); },
+  randInt: function(a,b){ return Math.floor(Utils.rand(a,b+1)); },
+  dist2D: function(x1,z1,x2,z2){ var dx=x1-x2, dz=z1-z2; return Math.sqrt(dx*dx+dz*dz); }
+};
+
+/* ---------- Monara Database (data-driven, easy to extend to hundreds) ---------- */
+var MonaraDB = {
+  species: {
+    FLINT: { name:'Flint', type:'Fire', color:0xE1584A, desc:'A spirited fire Monara whose Core burns with restless energy.', baseHP:45, baseATK:52, baseDEF:43, baseSPD:65 },
+    VERDO: { name:'Verdo', type:'Nature', color:0x5FA55A, desc:'A calm nature Monara whose Core hums with the steady pulse of growing things.', baseHP:50, baseATK:45, baseDEF:50, baseSPD:45 },
+    COVE:  { name:'Cove',  type:'Water', color:0x3E86C9, desc:'A curious water Monara whose Core ripples like still water disturbed.', baseHP:48, baseATK:48, baseDEF:48, baseSPD:50 },
+    PUFFA: { name:'Puffa', type:'Air',   color:0xC9A6E8, desc:'A small wild Monara that drifts through the tall grass of Astera.', baseHP:34, baseATK:30, baseDEF:28, baseSPD:60 }
+  },
+  create: function(speciesId, level){
+    var s = this.species[speciesId];
+    level = level || 5;
+    return {
+      speciesId: speciesId, name: s.name, type: s.type, color: s.color, desc: s.desc,
+      level: level,
+      maxHP: Math.round(s.baseHP * (0.6 + level*0.08)),
+      hp: 0,
+      atk: Math.round(s.baseATK * (0.6 + level*0.06)),
+      def: Math.round(s.baseDEF * (0.6 + level*0.06)),
+      spd: Math.round(s.baseSPD * (0.6 + level*0.05))
+    };
+  }
+};
+
+/* ---------- Save System ---------- */
+var SaveSystem = {
+  key: 'monara-save-v1',
+  save: async function(state){
+    try{
+      await window.storage.set(this.key, JSON.stringify(state), false);
+      return true;
+    }catch(e){ console.error('Save failed', e); return false; }
+  },
+  load: async function(){
+    try{
+      var res = await window.storage.get(this.key, false);
+      return res ? JSON.parse(res.value) : null;
+    }catch(e){ return null; }
+  }
+};
+
+/* ---------- Inventory System ---------- */
+var InventorySystem = {
+  items: { coreCapsule: 5 },
+  use: function(item){ if(this.items[item] > 0){ this.items[item]--; return true;} return false; },
+  add: function(item, n){ this.items[item] = (this.items[item]||0) + n; }
+};
+
+/* =========================================================================
+   WORLD SYSTEM — builds Lumora Village out of placeholder primitives
+   ========================================================================= */
+function makeTextSprite(text, opts){
+  opts = opts || {};
+  var canvas = document.createElement('canvas');
+  canvas.width = 320; canvas.height = 80;
+  var ctx = canvas.getContext('2d');
+  ctx.font = 'bold 34px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(20,16,30,0.55)';
+  ctx.fillRect(10,18,300,44);
+  ctx.fillStyle = opts.color || '#FBF3E3';
+  ctx.fillText(text, 160, 40);
+  var tex = new THREE.CanvasTexture(canvas);
+  var mat = new THREE.SpriteMaterial({ map: tex, transparent:true, depthWrite:false });
+  var sprite = new THREE.Sprite(mat);
+  sprite.scale.set(3.4, 0.85, 1);
+  return sprite;
+}
+
+var WorldSystem = {
+  obstacles: [], // {x,z,r}
+  grassZones: [], // {x1,z1,x2,z2}
+  npcs: [],
+  scene: null,
+
+  build: function(scene){
+    this.scene = scene;
+
+    // Ground
+    var groundGeo = new THREE.PlaneGeometry(140,140);
+    var groundMat = new THREE.MeshStandardMaterial({ color:0x5FA55A, roughness:1 });
+    var ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI/2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Paths (simple tan strips)
+    this.addPath(scene, [[-8,0],[0,3],[7,-6],[16,8]]);
+
+    // Player house
+    this.addHouse(scene, -9, -4, 0xC9895B, 0x8B4A3A, "Your House");
+    // NPC houses
+    this.addHouse(scene, -2, 6, 0xD9B26B, 0x7A5A3A, "Mira's House");
+    this.addHouse(scene, 4, 8, 0xC9895B, 0x5A3A5A, "Old Tam's House");
+    // Professor Rowan's Lab (distinct blue roof, bigger)
+    this.addLab(scene, 11, -7);
+
+    // Trees scattered
+    var treeSpots = [[-14,-10],[-16,2],[-4,-10],[8,-14],[-12,10],[14,-2],[-6,12],[18,0],[2,-12],[-18,-4],[6,12],[-10,5],[13,3]];
+    var self = this;
+    treeSpots.forEach(function(p){ self.addTree(scene, p[0], p[1]); });
+
+    // Tall grass zone (encounter area, north-east of village)
+    this.addGrass(scene, 15, 4, 27, 16);
+
+    // Fence/boundary posts to suggest edges (visual only, not colliding)
+    this.addBoundaryMarkers(scene);
+
+    // NPCs
+    this.npcs.push(this.addNPC(scene, 'Mira', 0, 3.5, 0xE7A9C4, [
+      "Welcome to Lumora Village!",
+      "I heard you received your first Monara today!",
+      "The Astera Region is full of mysteries."
+    ]));
+    this.npcs.push(this.addNPC(scene, 'Old Tam', 7.5, -5.5, 0x9AA6B8, [
+      "Professor Rowan's been up all night in that lab again.",
+      "She says every Monara Core is one-of-a-kind. Never met two alike.",
+      "Head inside if you're looking for her."
+    ]));
+    this.npcs.push(this.addNPC(scene, 'Kid', -3, 1.5, 0xF2C879, [
+      "Have you seen the tall grass past the east path?",
+      "My mom says wild Monara hide in there!"
+    ]));
+
+    // Professor Rowan (special NPC, inside lab footprint but placed just outside door for accessibility)
+    this.rowan = this.addNPC(scene, 'Professor Rowan', 11, -4.2, 0x7D6BA6, []);
+    this.rowan.mesh.scale.set(1.1,1.1,1.1);
+
+    return { obstacles: this.obstacles, grassZones: this.grassZones, npcs: this.npcs, rowan: this.rowan };
+  },
+
+  addPath: function(scene, points){
+    var mat = new THREE.MeshStandardMaterial({ color:0xD8C29A, roughness:1 });
+    for(var i=0;i<points.length-1;i++){
+      var a = points[i], b = points[i+1];
+      var dx = b[0]-a[0], dz = b[1]-a[1];
+      var len = Math.sqrt(dx*dx+dz*dz);
+      var geo = new THREE.PlaneGeometry(2.6, len);
+      var mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI/2;
+      mesh.position.set((a[0]+b[0])/2, 0.01, (a[1]+b[1])/2);
+      mesh.rotation.z = -Math.atan2(dx, dz);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+  },
+
+  addHouse: function(scene, x, z, wallColor, roofColor, label){
+    var g = new THREE.Group();
+    var wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness:0.9 });
+    var roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness:0.8 });
+    var body = new THREE.Mesh(new THREE.BoxGeometry(4,2.6,3.6), wallMat);
+    body.position.y = 1.3; body.castShadow = true; body.receiveShadow = true;
+    var roof = new THREE.Mesh(new THREE.ConeGeometry(3.2,1.8,4), roofMat);
+    roof.position.y = 2.6+0.9; roof.rotation.y = Math.PI/4; roof.castShadow = true;
+    g.add(body, roof);
+    if(label){ var s = makeTextSprite(label); s.position.set(0,4.4,0); g.add(s); }
+    g.position.set(x,0,z);
+    scene.add(g);
+    this.obstacles.push({x:x, z:z, r:2.6});
+  },
+
+  addLab: function(scene, x, z){
+    var g = new THREE.Group();
+    var wallMat = new THREE.MeshStandardMaterial({ color:0xEDE6D6, roughness:0.85 });
+    var roofMat = new THREE.MeshStandardMaterial({ color:0x3E7CB1, roughness:0.6 });
+    var body = new THREE.Mesh(new THREE.BoxGeometry(6.5,3.2,5), wallMat);
+    body.position.y = 1.6; body.castShadow = true; body.receiveShadow = true;
+    var roof = new THREE.Mesh(new THREE.ConeGeometry(4.6,2,4), roofMat);
+    roof.position.y = 3.2+1; roof.rotation.y = Math.PI/4; roof.castShadow = true;
+    var sign = makeTextSprite("Rowan's Lab", { color:'#F2B84B' });
+    sign.position.set(0,5.4,0);
+    g.add(body, roof, sign);
+    g.position.set(x,0,z);
+    scene.add(g);
+    this.obstacles.push({x:x, z:z, r:4});
+  },
+
+  addTree: function(scene, x, z){
+    var g = new THREE.Group();
+    var trunkMat = new THREE.MeshStandardMaterial({ color:0x6B4A34, roughness:1 });
+    var leafMat = new THREE.MeshStandardMaterial({ color: (Math.random()>0.5?0x3F8C4E:0x4CA35A), roughness:0.9 });
+    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.36,1.6,8), trunkMat);
+    trunk.position.y = 0.8; trunk.castShadow = true;
+    var leaf = new THREE.Mesh(new THREE.SphereGeometry(1.3,8,8), leafMat);
+    leaf.position.y = 2.1; leaf.castShadow = true;
+    g.add(trunk, leaf);
+    g.position.set(x + Utils.rand(-0.4,0.4), 0, z + Utils.rand(-0.4,0.4));
+    scene.add(g);
+    this.obstacles.push({x:g.position.x, z:g.position.z, r:1.1});
+  },
+
+  addGrass: function(scene, x1, z1, x2, z2){
+    var w = x2-x1, d = z2-z1;
+    var mat = new THREE.MeshStandardMaterial({ color:0x3E8C4A, roughness:1 });
+    var patch = new THREE.Mesh(new THREE.PlaneGeometry(w,d), mat);
+    patch.rotation.x = -Math.PI/2;
+    patch.position.set(x1+w/2, 0.02, z1+d/2);
+    patch.receiveShadow = true;
+    scene.add(patch);
+    // tufts
+    var tuftMat = new THREE.MeshStandardMaterial({ color:0x2E7A3C, roughness:1 });
+    for(var i=0;i<40;i++){
+      var tx = Utils.rand(x1,x2), tz = Utils.rand(z1,z2);
+      var t = new THREE.Mesh(new THREE.ConeGeometry(0.18,0.5,5), tuftMat);
+      t.position.set(tx, 0.25, tz);
+      t.rotation.y = Math.random()*Math.PI;
+      scene.add(t);
+    }
+    var label = makeTextSprite('Tall Grass', { color:'#6FE7C5' });
+    label.position.set(x1+w/2, 2.6, z1+d/2);
+    scene.add(label);
+    this.grassZones.push({x1:x1,z1:z1,x2:x2,z2:z2});
+  },
+
+  addBoundaryMarkers: function(scene){
+    var mat = new THREE.MeshStandardMaterial({ color:0x8A7A5C });
+    for(var i=-30;i<=30;i+=6){
+      [ [i,-30],[i,30] ].forEach(function(p){
+        var post = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,1.2,6), mat);
+        post.position.set(p[0],0.6,p[1]); scene.add(post);
+      });
+      [ [-30,i],[30,i] ].forEach(function(p){
+        var post = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,1.2,6), mat);
+        post.position.set(p[0],0.6,p[1]); scene.add(post);
+      });
+    }
+  },
+
+  addNPC: function(scene, name, x, z, color, lines){
+    var g = new THREE.Group();
+    var bodyMat = new THREE.MeshStandardMaterial({ color: color, roughness:0.7 });
+    var headMat = new THREE.MeshStandardMaterial({ color: 0xE8C9A8, roughness:0.8 });
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.4,1.05,10), bodyMat);
+    body.position.y = 0.72; body.castShadow = true;
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.28,10,10), headMat);
+    head.position.y = 1.42; head.castShadow = true;
+    var tag = makeTextSprite(name);
+    tag.position.y = 2.1;
+    g.add(body, head, tag);
+    g.position.set(x,0,z);
+    scene.add(g);
+    this.obstacles.push({x:x,z:z,r:0.7});
+    return { name:name, mesh:g, lines:lines, x:x, z:z, talked:false };
+  }
+};
+
+/* =========================================================================
+   PLAYER SYSTEM
+   ========================================================================= */
+var PlayerSystem = {
+  mesh: null,
+  yaw: 0,
+  speed: 5.2,
+  turnSpeed: 2.6,
+  position: { x:-9, z: 2 },
+  build: function(scene){
+    var g = new THREE.Group();
+    var bodyMat = new THREE.MeshStandardMaterial({ color:0x4472C4, roughness:0.6 });
+    var headMat = new THREE.MeshStandardMaterial({ color:0xE8C9A8, roughness:0.8 });
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.42,1.1,10), bodyMat);
+    body.position.y = 0.75; body.castShadow = true;
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.3,12,12), headMat);
+    head.position.y = 1.48; head.castShadow = true;
+    var visor = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.14,0.12), new THREE.MeshStandardMaterial({color:0xF2B84B}));
+    visor.position.set(0,1.62,0.24);
+    g.add(body, head, visor);
+    g.position.set(this.position.x, 0, this.position.z);
+    scene.add(g);
+    this.mesh = g;
+  },
+  collides: function(nx, nz){
+    for(var i=0;i<WorldSystem.obstacles.length;i++){
+      var o = WorldSystem.obstacles[i];
+      if(Utils.dist2D(nx,nz,o.x,o.z) < (o.r + 0.4)) return true;
+    }
+    return nx < -33 || nx > 33 || nz < -33 || nz > 33;
+  },
+  inGrass: function(){
+    for(var i=0;i<WorldSystem.grassZones.length;i++){
+      var gz = WorldSystem.grassZones[i];
+      if(this.position.x>=gz.x1 && this.position.x<=gz.x2 && this.position.z>=gz.z1 && this.position.z<=gz.z2) return true;
+    }
+    return false;
+  },
+  update: function(dt, input){
+    if(input.left) this.yaw += this.turnSpeed*dt;
+    if(input.right) this.yaw -= this.turnSpeed*dt;
+    var moveDir = 0;
+    if(input.forward) moveDir = 1;
+    if(input.back) moveDir = -1;
+    if(moveDir !== 0){
+      var nx = this.position.x + Math.sin(this.yaw)*moveDir*this.speed*dt;
+      var nz = this.position.z + Math.cos(this.yaw)*moveDir*this.speed*dt;
+      if(!this.collides(nx,nz)){ this.position.x = nx; this.position.z = nz; }
+    }
+    this.mesh.position.set(this.position.x,0,this.position.z);
+    this.mesh.rotation.y = this.yaw;
+  }
+};
+
+/* ---------- Camera Controller ---------- */
+var CameraController = {
+  update: function(camera, dt){
+    var dist = 6.5, height = 3.4;
+    var targetX = PlayerSystem.position.x - Math.sin(PlayerSystem.yaw)*dist;
+    var targetZ = PlayerSystem.position.z - Math.cos(PlayerSystem.yaw)*dist;
+    camera.position.x = Utils.lerp(camera.position.x, targetX, 1-Math.pow(0.001,dt));
+    camera.position.z = Utils.lerp(camera.position.z, targetZ, 1-Math.pow(0.001,dt));
+    camera.position.y = Utils.lerp(camera.position.y, height, 1-Math.pow(0.001,dt));
+    var lookAt = new THREE.Vector3(PlayerSystem.position.x, 1.2, PlayerSystem.position.z);
+    camera.lookAt(lookAt);
+  }
+};
+
+/* =========================================================================
+   RENDER / SCENE BOOTSTRAP
+   ========================================================================= */
+var canvasWrap = document.getElementById('monara-canvas-wrap');
+var scene = new THREE.Scene();
+var camera = new THREE.PerspectiveCamera(58, 1, 0.1, 200);
+var renderer = new THREE.WebGLRenderer({ antialias:true, alpha:false });
+renderer.shadowMap.enabled = true;
+canvasWrap.appendChild(renderer.domElement);
+
+function resize(){
+  var w = root.clientWidth, h = root.clientHeight;
+  renderer.setSize(w,h,false);
+  camera.aspect = w/h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+// Sky gradient background
+(function(){
+  var c = document.createElement('canvas'); c.width=2; c.height=64;
+  var ctx = c.getContext('2d');
+  var grad = ctx.createLinearGradient(0,0,0,64);
+  grad.addColorStop(0,'#7EC8E3'); grad.addColorStop(1,'#FFE0A3');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,2,64);
+  var tex = new THREE.CanvasTexture(c);
+  scene.background = tex;
+})();
+scene.fog = new THREE.Fog(0xFFE0A3, 30, 70);
+
+var ambient = new THREE.AmbientLight(0xffffff, 0.65);
+var sun = new THREE.DirectionalLight(0xfff2d8, 0.9);
+sun.position.set(20,30,10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left = -40; sun.shadow.camera.right = 40;
+sun.shadow.camera.top = 40; sun.shadow.camera.bottom = -40;
+scene.add(ambient, sun);
+
+var worldRefs = WorldSystem.build(scene);
+PlayerSystem.build(scene);
+
+/* =========================================================================
+   INPUT SYSTEM
+   ========================================================================= */
+var Input = { forward:false, back:false, left:false, right:false, interact:false };
+window.addEventListener('keydown', function(e){
+  if(GameManager.phase !== 'EXPLORE') return;
+  if(e.code==='KeyW'||e.code==='ArrowUp') Input.forward = true;
+  if(e.code==='KeyS'||e.code==='ArrowDown') Input.back = true;
+  if(e.code==='KeyA'||e.code==='ArrowLeft') Input.left = true;
+  if(e.code==='KeyD'||e.code==='ArrowRight') Input.right = true;
+  if(e.code==='KeyE') GameManager.tryInteract();
+  if(e.code==='Escape') GameManager.togglePause();
+});
+window.addEventListener('keyup', function(e){
+  if(e.code==='KeyW'||e.code==='ArrowUp') Input.forward = false;
+  if(e.code==='KeyS'||e.code==='ArrowDown') Input.back = false;
+  if(e.code==='KeyA'||e.code==='ArrowLeft') Input.left = false;
+  if(e.code==='KeyD'||e.code==='ArrowRight') Input.right = false;
+});
+
+/* =========================================================================
+   DIALOGUE SYSTEM
+   ========================================================================= */
+var DialogueSystem = {
+  el: document.getElementById('m-dialogue'),
+  nameEl: document.getElementById('m-dialogue-name'),
+  textEl: document.getElementById('m-dialogue-text'),
+  queue: [],
+  onDone: null,
+  speaker: '',
+  start: function(speaker, lines, onDone){
+    this.speaker = speaker;
+    this.queue = lines.slice();
+    this.onDone = onDone || null;
+    this.nameEl.textContent = speaker;
+    this.el.classList.remove('m-hidden');
+    this.next();
+  },
+  next: function(){
+    if(this.queue.length === 0){
+      this.el.classList.add('m-hidden');
+      if(this.onDone){ var cb = this.onDone; this.onDone=null; cb(); }
+      return;
+    }
+    this.textEl.textContent = this.queue.shift();
+  },
+  active: function(){ return !this.el.classList.contains('m-hidden'); }
+};
+document.getElementById('m-dialogue').addEventListener('click', function(){ DialogueSystem.next(); });
+
+/* =========================================================================
+   NPC SYSTEM (interaction, facing)
+   ========================================================================= */
+var NPCSystem = {
+  nearest: function(){
+    var best = null, bestD = 2.1;
+    worldRefs.npcs.concat([worldRefs.rowan]).forEach(function(n){
+      var d = Utils.dist2D(PlayerSystem.position.x, PlayerSystem.position.z, n.x, n.z);
+      if(d < bestD){ bestD = d; best = n; }
+    });
+    return best;
+  },
+  faceTowards: function(npc){
+    var dx = PlayerSystem.position.x - npc.x, dz = PlayerSystem.position.z - npc.z;
+    npc.mesh.rotation.y = Math.atan2(dx,dz);
+  }
+};
+
+/* =========================================================================
+   BATTLE SYSTEM
+   ========================================================================= */
+var BattleSystem = {
+  el: document.getElementById('monara-battle'),
+  playerMon: null, enemyMon: null,
+  playerSprite: document.getElementById('m-player-sprite'),
+  enemySprite: document.getElementById('m-enemy-sprite'),
+  onEnd: null,
+
+  start: function(playerMon, enemyMon, onEnd){
+    this.playerMon = playerMon; this.enemyMon = enemyMon; this.onEnd = onEnd;
+    this.playerMon.hp = this.playerMon.hp || this.playerMon.maxHP;
+    this.enemyMon.hp = this.enemyMon.maxHP;
+    this.playerSprite.style.background = '#'+this.playerMon.color.toString(16).padStart(6,'0');
+    this.enemySprite.style.background = '#'+this.enemyMon.color.toString(16).padStart(6,'0');
+    document.getElementById('m-player-name').textContent = this.playerMon.name;
+    document.getElementById('m-player-lv').textContent = 'Lv.'+this.playerMon.level;
+    document.getElementById('m-enemy-name').textContent = this.enemyMon.name;
+    document.getElementById('m-enemy-lv').textContent = 'Lv.'+this.enemyMon.level;
+    this.refreshBars();
+    this.setText('A wild ' + this.enemyMon.name + ' appeared!');
+    this.setButtons(true);
+    this.el.classList.remove('m-hidden');
+    document.getElementById('m-btn-capsule').disabled = true;
+  },
+  refreshBars: function(){
+    var pf = document.getElementById('m-player-hp-fill'), ef = document.getElementById('m-enemy-hp-fill');
+    var pPct = Utils.clamp(this.playerMon.hp/this.playerMon.maxHP,0,1)*100;
+    var ePct = Utils.clamp(this.enemyMon.hp/this.enemyMon.maxHP,0,1)*100;
+    pf.style.width = pPct+'%'; ef.style.width = ePct+'%';
+    pf.classList.toggle('low', pPct<30); ef.classList.toggle('low', ePct<30);
+    document.getElementById('m-player-hp-text').textContent = Math.max(0,Math.round(this.playerMon.hp))+' / '+this.playerMon.maxHP+' HP';
+    document.getElementById('m-enemy-hp-text').textContent = Math.max(0,Math.round(this.enemyMon.hp))+' / '+this.enemyMon.maxHP+' HP';
+    document.getElementById('m-btn-capsule').disabled = ePct >= 50;
+  },
+  setText: function(t){ document.getElementById('m-battle-text').textContent = t; },
+  setButtons: function(enabled){
+    document.getElementById('m-btn-attack').disabled = !enabled;
+    document.getElementById('m-btn-run').disabled = !enabled;
+    document.getElementById('m-btn-capsule').disabled = !enabled || (this.enemyMon.hp/this.enemyMon.maxHP)>=0.5;
+  },
+  playerAttack: function(){
+    this.setButtons(false);
+    var dmg = Math.max(3, Math.round(this.playerMon.atk - this.enemyMon.def*0.4 + Utils.rand(-4,4)));
+    this.enemyMon.hp = Math.max(0, this.enemyMon.hp - dmg);
+    this.refreshBars();
+    this.setText(this.playerMon.name+' hits '+this.enemyMon.name+' for '+dmg+' damage!');
+    var self = this;
+    setTimeout(function(){
+      if(self.enemyMon.hp <= 0){ self.win(true); return; }
+      self.enemyTurn();
+    }, 900);
+  },
+  enemyTurn: function(){
+    var dmg = Math.max(2, Math.round(this.enemyMon.atk - this.playerMon.def*0.4 + Utils.rand(-3,3)));
+    this.playerMon.hp = Math.max(0, this.playerMon.hp - dmg);
+    this.refreshBars();
+    this.setText(this.enemyMon.name+' strikes back for '+dmg+' damage!');
+    var self = this;
+    setTimeout(function(){
+      if(self.playerMon.hp <= 0){ self.lose(); return; }
+      self.setButtons(true);
+    }, 900);
+  },
+  throwCapsule: function(){
+    if(!InventorySystem.use('coreCapsule')){
+      this.setText('You have no Core Capsules left!');
+      return;
+    }
+    this.setButtons(false);
+    var missingRatio = 1 - (this.enemyMon.hp/this.enemyMon.maxHP);
+    var chance = Utils.clamp(0.25 + missingRatio*0.65, 0.1, 0.95);
+    this.setText('You threw a Core Capsule...');
+    var self = this;
+    setTimeout(function(){
+      if(Math.random() < chance){
+        self.setText(self.enemyMon.name+' was captured!');
+        setTimeout(function(){ self.win(false, true); }, 1100);
+      } else {
+        self.setText(self.enemyMon.name+' broke free!');
+        setTimeout(function(){ self.enemyTurn(); }, 1000);
+      }
+    }, 900);
+  },
+  run: function(){
+    this.setText('Got away safely!');
+    var self = this;
+    setTimeout(function(){ self.end('fled'); }, 700);
+  },
+  win: function(fainted, captured){
+    this.setText(captured ? self_capturedText(this.enemyMon.name) : this.enemyMon.name+' fled the battle!');
+    var self = this;
+    setTimeout(function(){ self.end(captured?'captured':'win'); }, 1000);
+  },
+  lose: function(){
+    this.setText('You blacked out!');
+    var self = this;
+    setTimeout(function(){ self.end('lose'); }, 1000);
+  },
+  end: function(result){
+    this.el.classList.add('m-hidden');
+    if(this.onEnd) this.onEnd(result, this.playerMon);
+  }
+};
+function self_capturedText(name){ return name+' was captured!'; }
+document.getElementById('m-btn-attack').addEventListener('click', function(){ BattleSystem.playerAttack(); });
+document.getElementById('m-btn-capsule').addEventListener('click', function(){ BattleSystem.throwCapsule(); });
+document.getElementById('m-btn-run').addEventListener('click', function(){ BattleSystem.run(); });
+
+/* =========================================================================
+   UI SYSTEM — screens, HUD, toasts
+   ========================================================================= */
+var UISystem = {
+  toastTimer: null,
+  toast: function(msg, ms){
+    var el = document.getElementById('m-toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(function(){ el.classList.remove('show'); }, ms||2600);
+  },
+  hint: function(msg){
+    var el = document.getElementById('m-hint');
+    if(msg){ el.textContent = msg; el.classList.add('show'); }
+    else { el.classList.remove('show'); }
+  },
+  renderTeam: function(team){
+    var wrap = document.getElementById('m-team');
+    wrap.innerHTML = '';
+    team.forEach(function(m){
+      var d = document.createElement('div');
+      d.className = 'm-team-slot';
+      d.style.background = '#'+m.color.toString(16).padStart(6,'0');
+      d.title = m.name;
+      wrap.appendChild(d);
+    });
+  },
+  updateInv: function(){
+    document.getElementById('m-inv-text').textContent = 'Core Capsules x'+InventorySystem.items.coreCapsule;
+  },
+  showResult: function(title, sub, cb){
+    document.getElementById('m-result-title').textContent = title;
+    document.getElementById('m-result-sub').textContent = sub;
+    var el = document.getElementById('m-result');
+    el.classList.remove('m-hidden');
+    var btn = document.getElementById('m-result-continue');
+    var handler = function(){ el.classList.add('m-hidden'); btn.removeEventListener('click',handler); if(cb) cb(); };
+    btn.addEventListener('click', handler);
+  }
+};
+
+/* =========================================================================
+   GAME MANAGER — orchestrates flow between systems
+   ========================================================================= */
+var GameManager = {
+  phase: 'TITLE',
+  playerName: 'Trainer',
+  team: [],
+  encounterCooldown: 0,
+  prePauseInput: null,
+
+  init: function(){
+    var self = this;
+    document.getElementById('m-begin-btn').addEventListener('click', function(){ self.startIntro(); });
+    document.getElementById('m-continue-btn').addEventListener('click', function(){ self.continueGame(); });
+    document.getElementById('m-narration').addEventListener('click', function(){ self.advanceNarration(); });
+    document.getElementById('m-name-confirm').addEventListener('click', function(){ self.confirmName(); });
+    document.getElementById('m-name-input').addEventListener('keydown', function(e){ if(e.key==='Enter') self.confirmName(); });
+    document.getElementById('m-starter-confirm').addEventListener('click', function(){ self.confirmStarter(); });
+    document.getElementById('m-menu-btn').addEventListener('click', function(){ self.togglePause(); });
+    document.getElementById('m-resume-btn').addEventListener('click', function(){ self.togglePause(); });
+    document.getElementById('m-save-btn').addEventListener('click', function(){ self.doSave(); });
+    document.getElementById('m-quit-btn').addEventListener('click', function(){ location.reload(); });
+    this.buildStarterCards();
+    this.checkSave();
+    resize();
+    this.animate();
+  },
+
+  checkSave: async function(){
+    var data = await SaveSystem.load();
+    if(data){ document.getElementById('m-continue-btn').classList.remove('m-hidden'); this._saveData = data; }
+  },
+
+  continueGame: function(){
+    var data = this._saveData;
+    if(!data) return;
+    this.playerName = data.playerName;
+    this.team = data.team;
+    InventorySystem.items = data.inventory;
+    PlayerSystem.position.x = data.pos.x; PlayerSystem.position.z = data.pos.z;
+    PlayerSystem.yaw = data.pos.yaw;
+    UISystem.renderTeam(this.team); UISystem.updateInv();
+    document.getElementById('m-title').classList.add('m-hidden');
+    document.getElementById('m-inv').classList.remove('m-hidden');
+    document.getElementById('m-menu-btn').classList.remove('m-hidden');
+    this.phase = 'EXPLORE';
+    UISystem.toast('Welcome back, '+this.playerName+'!');
+  },
+
+  narrationLines: [
+    'Every world has a beginning.',
+    'In the Astera Region, that beginning starts with a bond...',
+    '...between people, and the mysterious creatures known as Monara.',
+    'Each Monara carries a Core \u2014 a spark of living energy unlike any other.',
+    'Today, your story begins.'
+  ],
+  narrIndex: 0,
+
+  startIntro: function(){
+    document.getElementById('m-title').classList.add('m-hidden');
+    document.getElementById('m-narration').classList.remove('m-hidden');
+    this.narrIndex = 0;
+    document.getElementById('m-narr-line').textContent = this.narrationLines[0];
+    this.phase = 'INTRO_NARRATION';
+  },
+  advanceNarration: function(){
+    this.narrIndex++;
+    if(this.narrIndex >= this.narrationLines.length){
+      document.getElementById('m-narration').classList.add('m-hidden');
+      document.getElementById('m-naming').classList.remove('m-hidden');
+      this.phase = 'NAMING';
+      document.getElementById('m-name-input').focus();
+      return;
+    }
+    document.getElementById('m-narr-line').textContent = this.narrationLines[this.narrIndex];
+  },
+  confirmName: function(){
+    var val = document.getElementById('m-name-input').value.trim();
+    this.playerName = val.length ? val : 'Trainer';
+    document.getElementById('m-naming').classList.add('m-hidden');
+    document.getElementById('m-inv').classList.remove('m-hidden');
+    document.getElementById('m-menu-btn').classList.remove('m-hidden');
+    UISystem.updateInv();
+    this.phase = 'EXPLORE';
+    UISystem.toast('Use WASD to move, E to interact');
+    UISystem.hint('Find Professor Rowan at the Lab (press E nearby)');
+  },
+
+  tryInteract: function(){
+    if(this.phase !== 'EXPLORE') return;
+    var npc = NPCSystem.nearest();
+    if(!npc) return;
+    NPCSystem.faceTowards(npc);
+    if(npc === worldRefs.rowan){
+      this.startRowanIntro();
+      return;
+    }
+    DialogueSystem.start(npc.name, npc.lines.slice());
+    this.phase = 'DIALOGUE';
+    var self = this;
+    var check = setInterval(function(){
+      if(!DialogueSystem.active()){ self.phase = 'EXPLORE'; clearInterval(check); }
+    }, 150);
+  },
+
+  startRowanIntro: function(){
+    var self = this;
+    this.phase = 'DIALOGUE';
+    var lines = [
+      'Ah, '+this.playerName+'! Right on time.',
+      'Welcome to the world of Monara.',
+      'Across the Astera Region, humans and Monara have grown together for generations.',
+      'Every Monara carries a unique Core, a source of energy that makes every creature different.',
+      'As a new trainer, it is time you chose your very first partner.',
+      'Take a look \u2014 which one calls to you?'
+    ];
+    DialogueSystem.start('Professor Rowan', lines, function(){
+      self.openStarterSelect();
+    });
+  },
+
+  starters: ['FLINT','VERDO','COVE'],
+  selectedStarter: null,
+
+  buildStarterCards: function(){
+    var wrap = document.getElementById('m-cards');
+    var self = this;
+    this.starters.forEach(function(id){
+      var s = MonaraDB.species[id];
+      var card = document.createElement('div');
+      card.className = 'm-card';
+      card.innerHTML = '<div class="m-card-swatch" style="background:#'+s.color.toString(16).padStart(6,'0')+'"></div>'+
+        '<div class="m-card-name">'+s.name+'</div>'+
+        '<div class="m-card-type">'+s.type+' Type</div>'+
+        '<div class="m-card-desc">'+s.desc+'</div>';
+      card.addEventListener('click', function(){
+        Array.prototype.forEach.call(wrap.children, function(c){ c.classList.remove('selected'); });
+        card.classList.add('selected');
+        self.selectedStarter = id;
+        document.getElementById('m-starter-confirm').disabled = false;
+      });
+      wrap.appendChild(card);
+    });
+  },
+  openStarterSelect: function(){
+    document.getElementById('m-starter').classList.remove('m-hidden');
+    this.phase = 'STARTER_SELECT';
+  },
+  confirmStarter: function(){
+    if(!this.selectedStarter) return;
+    var mon = MonaraDB.create(this.selectedStarter, 5);
+    mon.hp = mon.maxHP;
+    this.team.push(mon);
+    document.getElementById('m-starter').classList.add('m-hidden');
+    UISystem.renderTeam(this.team);
+    var self = this;
+    this.phase = 'DIALOGUE';
+    var lines = [
+      'A fine choice, '+this.playerName+'. '+mon.name+' will be a loyal partner on your journey.',
+      'Take this too \u2014 a set of Core Capsules. You will need them to capture wild Monara out in the tall grass.',
+      'Now then... your adventure in the Astera Region begins!'
+    ];
+    DialogueSystem.start('Professor Rowan', lines, function(){
+      self.phase = 'EXPLORE';
+      UISystem.hint('Explore Lumora Village \u2014 tall grass hides wild Monara');
+      setTimeout(function(){ UISystem.hint(''); }, 4500);
+    });
+  },
+
+  checkEncounter: function(dt){
+    if(this.team.length === 0) return;
+    if(this.encounterCooldown > 0){ this.encounterCooldown -= dt; return; }
+    if(PlayerSystem.inGrass() && (Input.forward||Input.back)){
+      if(Math.random() < 0.35*dt){
+        this.encounterCooldown = 2;
+        this.triggerBattle();
+      }
+    }
+  },
+  triggerBattle: function(){
+    var self = this;
+    this.phase = 'BATTLE';
+    UISystem.hint('');
+    var wild = MonaraDB.create('PUFFA', Utils.randInt(3,6));
+    var playerMon = this.team[0];
+    BattleSystem.start(playerMon, wild, function(result, updatedMon){
+      self.team[0] = updatedMon;
+      if(result === 'captured'){
+        var captured = JSON.parse(JSON.stringify(wild));
+        captured.hp = captured.maxHP;
+        self.team.push(captured);
+        UISystem.renderTeam(self.team);
+        UISystem.updateInv();
+        UISystem.showResult('Monara Captured!', wild.name+' has joined your team.', function(){ self.phase='EXPLORE'; });
+      } else if(result === 'win'){
+        UISystem.showResult('Victory!', 'The wild '+wild.name+' fled the battle.', function(){ self.phase='EXPLORE'; });
+      } else if(result === 'fled'){
+        self.phase = 'EXPLORE';
+      } else if(result === 'lose'){
+        self.team[0].hp = Math.round(self.team[0].maxHP*0.5);
+        UISystem.showResult('You blacked out!', 'You hurried back toward Lumora Village to recover.', function(){
+          PlayerSystem.position.x = -9; PlayerSystem.position.z = 2;
+          self.phase='EXPLORE';
+        });
+      }
+      UISystem.updateInv();
+    });
+  },
+
+  togglePause: function(){
+    if(this.phase === 'PAUSED'){
+      this.phase = this.prePauseInput;
+      document.getElementById('m-pause').classList.add('m-hidden');
+    } else if(this.phase === 'EXPLORE'){
+      this.prePauseInput = this.phase;
+      this.phase = 'PAUSED';
+      document.getElementById('m-pause').classList.remove('m-hidden');
+      document.getElementById('m-save-status').textContent = '';
+    }
+  },
+  doSave: async function(){
+    var state = {
+      playerName: this.playerName,
+      team: this.team,
+      inventory: InventorySystem.items,
+      pos: { x: PlayerSystem.position.x, z: PlayerSystem.position.z, yaw: PlayerSystem.yaw }
+    };
+    var ok = await SaveSystem.save(state);
+    document.getElementById('m-save-status').textContent = ok ? 'Game saved.' : 'Save failed \u2014 try again.';
+  },
+
+  lastNPCHintShown: null,
+  updateHints: function(){
+    if(this.phase !== 'EXPLORE') return;
+    var npc = NPCSystem.nearest();
+    if(npc){
+      UISystem.hint('Press E to talk to '+npc.name);
+    } else if(document.getElementById('m-hint').textContent.indexOf('Press E to talk') === 0){
+      UISystem.hint('');
+    }
+  },
+
+  clock: new THREE.Clock(),
+  animate: function(){
+    var self = this;
+    requestAnimationFrame(function(){ self.animate(); });
+    var dt = Math.min(this.clock.getDelta(), 0.05);
+    if(this.phase === 'EXPLORE'){
+      PlayerSystem.update(dt, Input);
+      this.checkEncounter(dt);
+      this.updateHints();
+    }
+    CameraController.update(camera, dt);
+    renderer.render(scene, camera);
+  }
+};
+
+resize();
+GameManager.init();
+
+})();
+</script>
